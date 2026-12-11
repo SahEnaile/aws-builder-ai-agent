@@ -1,0 +1,35 @@
+services:
+  app:
+    build: .
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    environment:
+      HOME: /tmp
+      DISPLAY: "${DISPLAY:-:0}"
+      XAUTHORITY: /tmp/.Xauthority
+      QT_QPA_PLATFORM: xcb
+      QT_X11_NO_MITSHM: "1"
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODEL: "${OLLAMA_MODEL:-qwen2.5:3b}"
+      COMMENT_SELECTOR: "${COMMENT_SELECTOR:-textarea[placeholder*='comment' i], [contenteditable='true'][aria-label*='comment' i], [contenteditable='true'][data-placeholder*='comment' i]}"
+    volumes:
+      - ./data:/app/data
+      - ./.browser-session:/app/.browser-session
+      - /tmp/.X11-unix:/tmp/.X11-unix:ro
+      - type: bind
+        source: "${XAUTHORITY:?Defina XAUTHORITY para o arquivo da sessão gráfica}"
+        target: /tmp/.Xauthority
+        read_only: true
+        bind:
+          create_host_path: false
+    shm_size: 512mb
+    depends_on:
+      - ollama
+    stdin_open: true
+    tty: true
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - ollama_data:/root/.ollama
+    restart: unless-stopped
+volumes:
+  ollama_data:

@@ -1,0 +1,34 @@
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Authentication and browser data
+.browser-session/
+*.cookies.json
+storage_state.json
+.Xauthority
+
+# Database
+data/
+*.sqlite3
+*.db
+
+# Logs
+logs/
+*.log
+
+# IDE
+.vscode/
+.idea/
+
+# Operating system
+.DS_Store
