@@ -1,5 +1,7 @@
 import os
 from urllib.parse import urlsplit, urljoin, urlunsplit
+import re
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 HOME = 'https://builder.aws.com/'
 
@@ -38,14 +40,88 @@ def extract(page):
     return title, text
 
 
+
 def fill_editor(page, text):
-    # Override after inspecting the authenticated UI if necessary.
-    selector = os.getenv('COMMENT_SELECTOR', 'textarea[placeholder*="comment" i], [contenteditable="true"][aria-label*="comment" i], [contenteditable="true"][data-placeholder*="comment" i]')
-    candidates = page.locator(selector).filter(visible=True)
+
+    candidates = comment_editors(page)
+
     if candidates.count() != 1:
-        raise RuntimeError('Comment editor not uniquely identified. Set COMMENT_SELECTOR after inspecting the page.')
+        raise RuntimeError(
+            "Comment editor not uniquely identified."
+        )
+
     editor = candidates.first
+
+    if not editor.is_editable():
+        raise RuntimeError(
+            "Comment editor is not editable."
+        )
+
     editor.scroll_into_view_if_needed()
-    if editor.evaluate('(el) => (el.value ?? el.innerText ?? "").trim()'):
-        raise RuntimeError('Editor already contains text; refusing to overwrite it.')
+
+    if editor.evaluate(
+        '(el) => (el.value ?? el.innerText ?? "").trim()'
+    ):
+        raise RuntimeError(
+            "Editor already contains text."
+        )
+
     editor.fill(text)
+
+DISABLED_COMMENTS_RE = re.compile(
+    r"Os comentários não estão disponíveis neste artigo"
+    r"|Comments (?:are )?not available (?:on|for|in) this article"
+    r"|Comments (?:are )?disabled (?:on|for|in) this article",
+    re.IGNORECASE
+)
+
+
+def comment_editors(page):
+
+    selector = os.getenv(
+        "COMMENT_SELECTOR",
+        'textarea[placeholder*="comment" i], '
+        '[contenteditable="true"][aria-label*="comment" i], '
+        '[contenteditable="true"][data-placeholder*="comment" i]'
+    )
+
+    return page.locator(selector).filter(visible=True)
+
+
+def comments_status(page):
+
+    heading = page.get_by_text(
+        re.compile(
+            r"^(Comentários|Comments)\s*(\(\d+\))?$",
+            re.IGNORECASE
+        )
+    ).first
+
+    try:
+        heading.scroll_into_view_if_needed(timeout=5000)
+
+    except PlaywrightTimeoutError:
+        pass
+
+    warning = page.get_by_text(
+        DISABLED_COMMENTS_RE
+    ).filter(visible=True)
+
+    editors = comment_editors(page)
+
+    try:
+        warning.or_(editors).first.wait_for(
+            state="visible",
+            timeout=10000
+        )
+
+    except PlaywrightTimeoutError:
+        return "unknown"
+
+    if warning.count() > 0:
+        return "disabled"
+
+    if editors.count() == 1 and editors.first.is_editable():
+        return "available"
+
+    return "unknown"
