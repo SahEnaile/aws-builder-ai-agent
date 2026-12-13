@@ -32,3 +32,20 @@ logs/
 
 # Operating system
 .DS_Store
+
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+*.tfplan
+crash.log
+crash.*.log
+
+.aws/
+.ssh/
+*.pem
+*.key
+.env
+.browser-session/
+data/

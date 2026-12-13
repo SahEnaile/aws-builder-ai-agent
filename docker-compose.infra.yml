@@ -1,0 +1,27 @@
+
+services:
+  infra:
+    image: aws-builder-infra:local
+
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+
+    working_dir: /workspace
+
+    environment:
+      HOME: /home/infra
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_PAGER: ""
+      AWS_EC2_METADATA_DISABLED: "true"
+
+    volumes:
+      - ./infrastructure/terraform:/workspace
+      - ${HOME}/.aws:/home/infra/.aws
+      - type: bind
+        source: ${HOME}/.ssh/aws-builder.pub
+        target: /home/infra/.ssh/aws-builder.pub
+        read_only: true
+        bind:
+          create_host_path: false
+
+    stdin_open: true
+    tty: true

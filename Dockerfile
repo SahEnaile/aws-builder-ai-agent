@@ -1,5 +1,42 @@
 
-FROM python:3.11-slim-bookworm
+FROM hashicorp/terraform:1.12.2 AS terraform
+
+FROM debian:trixie-slim AS infra
+
+WORKDIR /workspace
+
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends \
+    curl \
+    unzip \
+    ca-certificates \
+    openssh-client \
+    git \
+    groff \
+    less \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=terraform /bin/terraform /usr/local/bin/terraform
+
+RUN curl -fsSL \
+    "https://awscli.amazonaws.com/awscli-exe-linux-$(uname -m).zip" \
+    -o /tmp/awscliv2.zip \
+    && unzip -q /tmp/awscliv2.zip -d /tmp \
+    && /tmp/aws/install \
+    && rm -rf /tmp/aws /tmp/awscliv2.zip
+
+RUN mkdir -p /home/infra/.aws /home/infra/.ssh
+
+ENV HOME=/home/infra
+ENV AWS_PAGER=""
+ENV AWS_EC2_METADATA_DISABLED=true
+
+CMD ["bash"]
+
+
+
+FROM python:3.11-slim-bookworm AS app
 
 WORKDIR /app
 
