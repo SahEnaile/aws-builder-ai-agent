@@ -1,0 +1,11 @@
+[Unit]
+Description=Run AWS Builder Agent every day at 09:00
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Timer]
+OnCalendar=*-*-* 09:00:00
+Persistent=true
+
+[Install]
+WantedBy=graphical-session.target

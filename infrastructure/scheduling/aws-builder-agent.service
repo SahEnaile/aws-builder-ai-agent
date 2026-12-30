@@ -1,0 +1,7 @@
+[Unit]
+Description=AWS Builder Agent
+
+[Service]
+Type=oneshot
+ExecStart="@PROJECT_DIR@/infrastructure/scheduling/run-agent.sh"
+ExecStopPost="@PROJECT_DIR@/infrastructure/scheduling/notify-failure.sh"

@@ -90,6 +90,26 @@ Do not close the browser before completing this step.
 
 Articles that cannot be read, or whose comment state cannot be identified, are recorded as `failed` and the agent moves on to the next candidate. They are retried in later runs, after new articles.
 
+## Daily Schedule
+
+A systemd user timer runs the agent every day at 09:00:
+
+```bash
+./infrastructure/scheduling/install.sh
+```
+
+The agent needs a graphical session. If the computer is off, suspended or logged out at 09:00, it runs once as soon as the session is available again.
+
+```bash
+systemctl --user list-timers aws-builder-agent.timer   # Next run
+journalctl --user -u aws-builder-agent.service         # Output
+systemctl --user disable --now aws-builder-agent.timer # Turn off
+```
+
+If a scheduled run fails, a desktop notification is shown.
+
+Rebuild the image after changing the code, and run the installer again if the project folder moves.
+
 ## Code Structure
 
 Dependencies point inwards: `adapters` → `application` → `domain`.
@@ -116,7 +136,7 @@ docker compose run --rm --no-deps app python -m pytest -q
 
 - **Desktop notifications:** The approval interface is a custom Qt window rather than a native Linux notification center integration. Window positioning may vary depending on the desktop compositor.
 
-- **Scheduling:** Daily automated scheduling has not yet been implemented. Interactive execution requires an active graphical session and terminal.
+- **Scheduling:** Scheduled runs require an active graphical session and wait for a person to approve the article.
 
 - **Concurrency:** Multiple instances must not run simultaneously while sharing the same Chromium browser profile.
 
