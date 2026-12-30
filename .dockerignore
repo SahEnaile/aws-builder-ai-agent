@@ -1,9 +1,37 @@
-.venv/
+# Version control and editor
 .git/
-.env
-__pycache__/
-.pytest_cache/
+.github/
+.vscode/
+.idea/
+
+# Infrastructure: Terraform state, variables and providers never belong in the image
+infrastructure/
+**/.terraform/
+**/*.tfstate
+**/*.tfstate.*
+**/*.tfvars
+**/*.tfplan
+
+# Secrets and authenticated session data
 .browser-session/
+.aws/
+.ssh/
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/.Xauthority
+
+# Local data
 data/
-*.pyc
-*.sqlite3
+logs/
+**/*.sqlite3
+**/*.db
+**/*.log
+
+# Python
+.venv/
+venv/
+**/__pycache__/
+**/.pytest_cache/
+**/*.pyc
