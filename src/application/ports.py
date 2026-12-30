@@ -14,6 +14,12 @@ class DraftFailed(Exception):
     """The comment draft could not be generated."""
 
 
+class SignInSite(Protocol):
+    def open_home(self) -> None: ...
+
+    def is_signed_in(self) -> bool: ...
+
+
 class ArticleSite(Protocol):
     def open(self, url: ArticleUrl) -> Article:
         """Raise ArticleRejected when the article cannot be read."""
@@ -46,6 +52,9 @@ class Reviewer(Protocol):
     def pause(self, message: str) -> None: ...
 
     def acknowledge(self, rejection: ArticleRejected) -> None: ...
+
+    def confirms_sign_in(self) -> bool:
+        """Ask the person to sign in. False means they gave up."""
 
     def approves(self, article: Article) -> bool: ...
 
