@@ -20,7 +20,7 @@ class CommentReview:
         try:
             draft = self._draft(article)
         except DraftFailed as error:
-            self._reviewer.show(f'Rascunho não gerado: {error}')
+            self._reviewer.pause(f'Rascunho não gerado: {error}')
             return ReviewStatus.PENDING
         return self._insert(draft)
 

@@ -1,28 +1,39 @@
 from ..domain.review import ReviewStatus
-from .notification import ask_approval
+from .notification import Choice, Message, ask
 
-DECISIONS = {'r': ReviewStatus.REVIEWED, 's': ReviewStatus.SKIPPED}
-DECISION_PROMPT = 'Digite r para registrar como revisado, s para ignorar, ou Enter para sair: '
+APPROVAL_CHOICES = [
+    Choice('Agora não', False),
+    Choice('Aprovar artigo', True, primary=True),
+]
+DECISION_CHOICES = [
+    Choice('Depois', ReviewStatus.PENDING),
+    Choice('Ignorar', ReviewStatus.SKIPPED),
+    Choice('Já publiquei', ReviewStatus.REVIEWED, primary=True),
+]
 
 
 class DesktopReviewer:
-    """Talks to the person through the terminal and a desktop notification."""
+    """Asks through desktop windows, so it also works without a terminal."""
 
     def show(self, message):
-        print(message)
+        print(message, flush=True)
 
     def pause(self, message):
-        input(f'{message}\nPressione Enter para continuar.')
+        self.show(message)
+        ask(Message('Atenção', message, 'O navegador fecha ao continuar.'),
+            [Choice('Continuar', None, primary=True)])
 
     def acknowledge(self, rejection):
         self.show(f'{rejection} Artigo descartado nesta execução.')
 
     def approves(self, article):
-        return ask_approval(article.title, article.preview, str(article.url))
+        message = Message('Novo artigo encontrado!', article.title, article.preview, str(article.url))
+        return bool(ask(message, APPROVAL_CHOICES))
 
     def decide(self):
-        answer = input(DECISION_PROMPT).strip().lower()
-        return DECISIONS.get(answer, ReviewStatus.PENDING)
+        message = Message('Rascunho inserido!', 'Revise e publique no navegador.',
+                          'Só responda depois de terminar: o navegador fecha em seguida.')
+        return ask(message, DECISION_CHOICES) or ReviewStatus.PENDING
 
 
 class InspectingReviewer(DesktopReviewer):

@@ -80,11 +80,11 @@ Once the article is approved through the desktop notification, the local LLM gen
 
 Review the generated content and manually submit it through the browser if desired.
 
-The terminal provides the following options:
+A final window provides the following options:
 
-- `r` — Mark the article as reviewed.
-- `s` — Mark the article as skipped.
-- `Enter` — Exit without recording the article.
+- **Já publiquei** — Mark the article as reviewed.
+- **Ignorar** — Mark the article as skipped.
+- **Depois** — Exit without recording the article.
 
 Do not close the browser before completing this step.
 
@@ -96,7 +96,7 @@ Dependencies point inwards: `adapters` → `application` → `domain`.
 
 - `src/domain/` — Articles, review status and rejection reasons. No I/O.
 - `src/application/` — Use cases (queue, selection, comment review) and the ports they depend on.
-- `src/adapters/` — Playwright, SQLite, Ollama, terminal and Qt implementations of the ports.
+- `src/adapters/` — Playwright, SQLite, Ollama and Qt implementations of the ports.
 - `src/settings.py` — Paths and environment variables.
 - `src/main.py` — Command line and wiring.
 

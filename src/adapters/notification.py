@@ -1,5 +1,7 @@
-"""iOS-inspired approval window (Qt / Linux)."""
+"""iOS-inspired notification window (Qt / Linux)."""
 import sys
+from dataclasses import dataclass
+from typing import Any
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
@@ -24,16 +26,32 @@ TIME_STYLE = 'color:#8E8E93;'
 HEADING_STYLE = 'font-size:19px; font-weight:bold;'
 TITLE_STYLE = 'font-size:15px; font-weight:bold;'
 DESCRIPTION_STYLE = 'font-size:13px; color:#636366;'
-URL_STYLE = 'font-size:10px; color:#636366;'
+FOOTNOTE_STYLE = 'font-size:10px; color:#636366;'
 
 
-class ArticleNotification(QDialog):
-    def __init__(self, title, description, url):
+@dataclass(frozen=True)
+class Message:
+    heading: str
+    title: str
+    description: str = ''
+    footnote: str = ''
+
+
+@dataclass(frozen=True)
+class Choice:
+    label: str
+    value: Any
+    primary: bool = False
+
+
+class NotificationWindow(QDialog):
+    def __init__(self, message, choices):
         super().__init__()
+        self.answer = None
         self._configure_window()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(18, 18, 18, 18)
-        layout.addWidget(self._card(title, description, url))
+        layout.addWidget(self._card(message, choices))
         self.adjustSize()
         self._move_to_top_right()
 
@@ -45,7 +63,7 @@ class ArticleNotification(QDialog):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setFixedWidth(WINDOW_WIDTH)
 
-    def _card(self, title, description, url):
+    def _card(self, message, choices):
         card = QFrame(objectName='card')
         card.setStyleSheet(CARD_STYLE)
         card.setGraphicsEffect(_shadow(card))
@@ -53,18 +71,20 @@ class ArticleNotification(QDialog):
         layout.setContentsMargins(20, 20, 20, 20)
         layout.setSpacing(10)
         layout.addLayout(_header())
-        layout.addWidget(_text('Novo artigo encontrado!', HEADING_STYLE))
-        layout.addWidget(_text(title, TITLE_STYLE))
-        layout.addWidget(_text(description, DESCRIPTION_STYLE))
-        layout.addWidget(_text(url, URL_STYLE))
-        layout.addLayout(self._buttons())
+        for label in _texts(message):
+            layout.addWidget(label)
+        layout.addLayout(self._buttons(choices))
         return card
 
-    def _buttons(self):
+    def _buttons(self, choices):
         buttons = QHBoxLayout()
-        buttons.addWidget(_button('Agora não', 'cancel', self.reject))
-        buttons.addWidget(_button('Aprovar artigo', 'approve', self.accept))
+        for choice in choices:
+            buttons.addWidget(_button(choice, self._choose))
         return buttons
+
+    def _choose(self, value):
+        self.answer = value
+        self.accept()
 
     def _move_to_top_right(self):
         screen = QApplication.primaryScreen()
@@ -104,12 +124,22 @@ def _text(text, style):
     return label
 
 
-def _button(text, name, on_click):
-    button = QPushButton(text, objectName=name)
+def _texts(message):
+    styled = [
+        (message.heading, HEADING_STYLE),
+        (message.title, TITLE_STYLE),
+        (message.description, DESCRIPTION_STYLE),
+        (message.footnote, FOOTNOTE_STYLE),
+    ]
+    return [_text(text, style) for text, style in styled if text]
+
+
+def _button(choice, on_choose):
+    button = QPushButton(choice.label, objectName='approve' if choice.primary else 'cancel')
     button.setCursor(Qt.CursorShape.PointingHandCursor)
     button.setAutoDefault(False)
     button.setDefault(False)
-    button.clicked.connect(on_click)
+    button.clicked.connect(lambda: on_choose(choice.value))
     return button
 
 
@@ -121,15 +151,18 @@ def _shadow(parent):
     return shadow
 
 
-def ask_approval(title, description, url):
+def ask(message, choices):
+    """Show the window and return the chosen value, or None if it was dismissed."""
     app = QApplication.instance() or QApplication(sys.argv[:1])
     app.setQuitOnLastWindowClosed(False)
-    dialog = ArticleNotification(title, description, url)
-    return dialog.exec() == QDialog.DialogCode.Accepted
+    window = NotificationWindow(message, choices)
+    window.exec()
+    return window.answer
 
 
 if __name__ == '__main__':
-    approved = ask_approval('Building AI Agents with Amazon Bedrock',
-                            'Exemplo de notificação para validar a interface.',
-                            'https://builder.aws.com/content/example')
-    print(f'Artigo aprovado: {approved}')
+    print('Resposta:', ask(
+        Message('Janela de teste', 'Building AI Agents with Amazon Bedrock',
+                'Exemplo de notificação para validar a interface.'),
+        [Choice('Agora não', False), Choice('Aprovar artigo', True, primary=True)],
+    ))
