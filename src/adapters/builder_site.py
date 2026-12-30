@@ -9,7 +9,10 @@ from .comment_section import CommentSection
 
 ARTICLE_LINKS = 'a[href*="/content/"]'
 READ_HREFS = '(links) => links.map(a => a.href)'
+SIGNED_IN_MARK = 'header a[href="/notifications"]'
+HOME_TIMEOUT = 60000
 LOAD_TIMEOUT = 15000
+SIGN_IN_TIMEOUT = 45000
 
 
 class BuilderSite:
@@ -20,7 +23,16 @@ class BuilderSite:
         self._comments = CommentSection(page, editor_selector)
 
     def open_home(self):
-        self._page.goto(HOME, wait_until='domcontentloaded')
+        self._page.goto(HOME, wait_until='domcontentloaded', timeout=HOME_TIMEOUT)
+
+    def is_signed_in(self):
+        """Look for proof of a session: a slow page also counts as signed out."""
+        try:
+            self._page.locator(SIGNED_IN_MARK).first.wait_for(
+                state='attached', timeout=SIGN_IN_TIMEOUT)
+        except PlaywrightTimeoutError:
+            return False
+        return True
 
     def discover(self):
         links = self._page.locator(ARTICLE_LINKS)
