@@ -10,7 +10,7 @@ services:
       QT_X11_NO_MITSHM: "1"
       OLLAMA_URL: http://ollama:11434
       OLLAMA_MODEL: "${OLLAMA_MODEL:-qwen2.5:3b}"
-      COMMENT_SELECTOR: "${COMMENT_SELECTOR:-textarea[placeholder*='comment' i], [contenteditable='true'][aria-label*='comment' i], [contenteditable='true'][data-placeholder*='comment' i]}"
+      COMMENT_SELECTOR: "${COMMENT_SELECTOR:-}"
     volumes:
       - ./data:/app/data
       - ./.browser-session:/app/.browser-session

@@ -1,252 +1,59 @@
-
+"""Composition root: reads the command line and wires the adapters."""
 import argparse
-from pathlib import Path
 
-from .agent import draft_comment
+from .adapters.builder_site import open_builder_site
+from .adapters.desktop_reviewer import DesktopReviewer, InspectingReviewer
+from .adapters.ollama_writer import OllamaWriter
+from .adapters.sqlite_history import SqliteHistory
+from .application.review_session import ReviewSession
+from .domain.article import ArticleUrl, InvalidArticleUrl
+from .settings import HISTORY_PATH, SESSION_DIR, Settings
 
-from .browser import (
-    HOME,
-    article_url,
-    article_key,
-    discover,
-    extract,
-    fill_editor,
-    comments_status
-)
 
-from .database import History
+def login(settings):
+    with open_builder_site(SESSION_DIR, settings.comment_selector):
+        input('Faça login e pressione Enter quando terminar: ')
 
-ROOT = Path(__file__).resolve().parents[1]
 
-MAX_CANDIDATES = 5
+def review_discovered(settings):
+    with open_builder_site(SESSION_DIR, settings.comment_selector) as site:
+        _session(site, settings, DesktopReviewer()).run(site.discover())
 
 
-def run(login=False, url=None):
+def review_single(settings, url):
+    with open_builder_site(SESSION_DIR, settings.comment_selector) as site:
+        _session(site, settings, InspectingReviewer()).run([url])
 
-    from playwright.sync_api import sync_playwright
-    from .notification import notify_article
 
-    history = History(
-        ROOT / "data" / "history.sqlite3"
-    )
+def _session(site, settings, reviewer):
+    writer = OllamaWriter(settings.ollama_url, settings.ollama_model)
+    return ReviewSession(site, SqliteHistory(HISTORY_PATH), writer, reviewer)
 
-    with sync_playwright() as pw:
 
-        context = pw.chromium.launch_persistent_context(
-            str(ROOT / ".browser-session"),
-            headless=False
-        )
+def _article_url(text):
+    try:
+        return ArticleUrl.parse(text)
+    except InvalidArticleUrl as error:
+        raise argparse.ArgumentTypeError(
+            'deve ser um artigo de https://builder.aws.com/content/') from error
 
-        try:
 
-            page = (
-                context.pages[0]
-                if context.pages
-                else context.new_page()
-            )
-
-            page.goto(
-                HOME,
-                wait_until="domcontentloaded"
-            )
-
-            if login:
-
-                input(
-                    "Faça login e pressione Enter "
-                    "quando terminar: "
-                )
-
-                return
-
-            if url:
-
-                urls = [article_url(url)]
-
-            else:
-
-                page.locator(
-                    'a[href*="/content/"]'
-                ).first.wait_for(timeout=15000)
-
-                urls = discover(page)
-
-            candidates = [
-                item for item in urls
-                if item and not history.contains(
-                    article_key(item)
-                )
-            ]
-
-            if not candidates:
-
-                print("Nenhum artigo novo encontrado.")
-
-                return
-
-            print(
-                f"{len(candidates)} artigos encontrados."
-            )
-
-            for selected in candidates[:MAX_CANDIDATES]:
-
-                print(f"\nAnalisando: {selected}")
-
-                page.goto(
-                    selected,
-                    wait_until="domcontentloaded"
-                )
-
-                current_url = article_url(page.url)
-
-                if not current_url:
-
-                    print("Navegação inválida.")
-
-                    return
-
-                if article_key(current_url) != article_key(selected):
-
-                    print("Redirecionamento inesperado.")
-
-                    return
-
-                title, body = extract(page)
-
-                print(f"Artigo: {title}")
-
-                status = comments_status(page)
-
-                if status == "disabled":
-
-                    print(
-                        "Comentários indisponíveis neste artigo."
-                    )
-
-                    history.save(
-                        article_key(selected),
-                        title,
-                        "skipped"
-                    )
-
-                    print("Procurando outro artigo...")
-
-                    continue
-
-                if status == "unknown":
-
-                    print(
-                        "Não foi possível identificar "
-                        "o estado dos comentários."
-                    )
-
-                    input(
-                        "Inspecione a página e pressione "
-                        "Enter para encerrar."
-                    )
-
-                    return
-
-                print("Editor de comentários disponível.")
-
-                page.locator("h1").first.scroll_into_view_if_needed()
-
-                preview = " ".join(
-                    body.split()
-                )[:180]
-
-                approved = notify_article(
-                    title,
-                    preview,
-                    selected
-                )
-
-                if not approved:
-
-                    print("Artigo adiado.")
-
-                    return
-
-                print(
-                    "Artigo aprovado. "
-                    "Iniciando análise com Qwen..."
-                )
-
-                comment = draft_comment(
-                    title,
-                    body
-                )
-
-                print(f"\nRascunho:\n{comment}\n")
-
-                if comments_status(page) != "available":
-
-                    print(
-                        "Editor indisponível. "
-                        "Nenhuma interação realizada."
-                    )
-
-                    return
-
-                try:
-
-                    fill_editor(page, comment)
-
-                except RuntimeError as exc:
-
-                    print(
-                        f"Editor não preenchido: {exc}"
-                    )
-
-                    input(
-                        "Pressione Enter para encerrar."
-                    )
-
-                    return
-
-                print(
-                    "Rascunho inserido. "
-                    "Revise e publique manualmente."
-                )
-
-                choice = input(
-                    "Digite r para registrar como revisado, "
-                    "s para ignorar, ou Enter para sair: "
-                ).strip().lower()
-
-                if choice in {"r", "s"}:
-
-                    history.save(
-                        article_key(selected),
-                        title,
-                        "reviewed"
-                        if choice == "r"
-                        else "skipped"
-                    )
-
-                return
-
-            print(
-                "Nenhum artigo adequado encontrado "
-                "entre os candidatos analisados."
-            )
-
-        finally:
-
-            context.close()
-
-
-if __name__ == "__main__":
-
+def _parse_arguments():
     parser = argparse.ArgumentParser()
+    parser.add_argument('--login', action='store_true', help='authenticate manually')
+    parser.add_argument('--url', type=_article_url, help='review a specific article')
+    return parser.parse_args()
 
-    parser.add_argument(
-        "--login",
-        action="store_true"
-    )
 
-    parser.add_argument("--url")
+def main():
+    arguments = _parse_arguments()
+    settings = Settings.from_env()
+    if arguments.login:
+        return login(settings)
+    if arguments.url:
+        return review_single(settings, arguments.url)
+    return review_discovered(settings)
 
-    args = parser.parse_args()
 
-    run(args.login, args.url)
+if __name__ == '__main__':
+    main()

@@ -49,7 +49,7 @@ This configuration does not support native Wayland-only environments. Use an X11
 To validate the graphical notification independently, execute:
 
 ```bash
-docker compose run --rm --no-deps app python -m src.notification
+docker compose run --rm --no-deps app python -m src.adapters.notification
 ```
 
 ### Authentication
@@ -87,6 +87,18 @@ The terminal provides the following options:
 - `Enter` — Exit without recording the article.
 
 Do not close the browser before completing this step.
+
+Articles that cannot be read, or whose comment state cannot be identified, are recorded as `failed` and the agent moves on to the next candidate. They are retried in later runs, after new articles.
+
+## Code Structure
+
+Dependencies point inwards: `adapters` → `application` → `domain`.
+
+- `src/domain/` — Articles, review status and rejection reasons. No I/O.
+- `src/application/` — Use cases (queue, selection, comment review) and the ports they depend on.
+- `src/adapters/` — Playwright, SQLite, Ollama, terminal and Qt implementations of the ports.
+- `src/settings.py` — Paths and environment variables.
+- `src/main.py` — Command line and wiring.
 
 ## Testing
 
