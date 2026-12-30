@@ -5,6 +5,10 @@ APPROVAL_CHOICES = [
     Choice('Agora não', False),
     Choice('Aprovar artigo', True, primary=True),
 ]
+SIGN_IN_CHOICES = [
+    Choice('Agora não', False),
+    Choice('Já fiz login', True, primary=True),
+]
 DECISION_CHOICES = [
     Choice('Depois', ReviewStatus.PENDING),
     Choice('Ignorar', ReviewStatus.SKIPPED),
@@ -25,6 +29,12 @@ class DesktopReviewer:
 
     def acknowledge(self, rejection):
         self.show(f'{rejection} Artigo descartado nesta execução.')
+
+    def confirms_sign_in(self):
+        message = Message('Faça login novamente', 'Não consegui confirmar seu login na AWS.',
+                          'Sua sessão pode ter expirado. Entre pelo navegador que está aberto '
+                          'e só depois clique em "Já fiz login".')
+        return bool(ask(message, SIGN_IN_CHOICES))
 
     def approves(self, article):
         message = Message('Novo artigo encontrado!', article.title, article.preview, str(article.url))

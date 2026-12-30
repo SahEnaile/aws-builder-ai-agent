@@ -6,6 +6,7 @@ from .adapters.desktop_reviewer import DesktopReviewer, InspectingReviewer
 from .adapters.ollama_writer import OllamaWriter
 from .adapters.sqlite_history import SqliteHistory
 from .application.review_session import ReviewSession
+from .application.sign_in_guard import SignInGuard
 from .domain.article import ArticleUrl, InvalidArticleUrl
 from .settings import HISTORY_PATH, SESSION_DIR, Settings
 
@@ -17,12 +18,16 @@ def login(settings):
 
 def review_discovered(settings):
     with open_builder_site(SESSION_DIR, settings.comment_selector) as site:
-        _session(site, settings, DesktopReviewer()).run(site.discover())
+        reviewer = DesktopReviewer()
+        if SignInGuard(site, reviewer).ensure():
+            _session(site, settings, reviewer).run(site.discover())
 
 
 def review_single(settings, url):
     with open_builder_site(SESSION_DIR, settings.comment_selector) as site:
-        _session(site, settings, InspectingReviewer()).run([url])
+        reviewer = InspectingReviewer()
+        if SignInGuard(site, reviewer).ensure():
+            _session(site, settings, reviewer).run([url])
 
 
 def _session(site, settings, reviewer):

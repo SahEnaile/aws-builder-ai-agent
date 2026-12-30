@@ -60,7 +60,7 @@ Perform the initial authentication manually:
 docker compose run --rm app python -m src.main --login
 ```
 
-This step is required only during the initial setup or when the authenticated session expires.
+This step is required during the initial setup. Later, if the agent cannot confirm the session, it opens a window asking you to sign in again in the browser, before touching any article.
 
 ### Running the Agent
 
